@@ -41,7 +41,7 @@ function render() {
   if (owner) tabs.push(["dash", `لوحتي${A.length ? ` <i>${A.length}</i>` : ""}`], ["log", "السجل"], ["settings", "الإعدادات"]);
   root.innerHTML = `
     <header class="bar">
-      <img src="../img/lotus.svg" alt=""><b>مركز ضحى</b>
+      <img src="../img/line-lotus.webp" alt=""><b>مركز ضحى</b>
       <span class="seal ${broken ? "bad" : ""}" title="${broken ? "" : "كل العمليات مسلسلة ومختومة"}">${broken ? `⚠ تلاعب بالسجل عند العملية رقم ${broken}` : "✓ السجل سليم"}</span>
       <span class="me">${esc(me.name)} · <button class="link" data-act="logout">خروج</button></span>
     </header>
@@ -52,7 +52,7 @@ function render() {
 
 function loginView() {
   return `<div class="login">
-    <img src="../img/lotus.svg" alt=""><h1>مركز ضحى · التسيير</h1>
+    <img src="../img/line-lotus.webp" alt=""><h1>مركز ضحى · التسيير</h1>
     <form data-form="login">
       <label>من أنتِ؟<select name="user">${USERS.map((u) => `<option value="${u.id}">${u.name}</option>`).join("")}</select></label>
       <label>الرمز السري<input name="pin" type="password" inputmode="numeric" autocomplete="off" required></label>
@@ -233,7 +233,7 @@ function showReceipt(n) {
   const p = S.pays.find((x) => x.n === n), pt = S.patients[p.patient], r = S.reversed[n];
   const txt = `مركز ضحى للطب التكميلي\nوصل رقم ${p.receipt}\n${dayOf(p.ts)} ${time(p.ts)}\n${S.services[p.service]?.name}\nالمبلغ: ${da(p.amount)}\nشكرًا لثقتكم`;
   const wa = pt?.phone ? `https://wa.me/213${pt.phone.replace(/\D/g, "").replace(/^0/, "")}?text=${encodeURIComponent(txt)}` : null;
-  open(`<div class="receipt"><img src="../img/lotus.svg" alt=""><h3>مركز ضحى للطب التكميلي</h3>
+  open(`<div class="receipt"><img src="../img/line-lotus.webp" alt=""><h3>مركز ضحى للطب التكميلي</h3>
     <p class="big">وصل رقم ${String(p.receipt).padStart(4, "0")}</p>${r ? `<p class="red">مُلغى: ${esc(r.reason)}</p>` : ""}
     <p class="line"><span>التاريخ</span><b>${dayOf(p.ts)} ${time(p.ts)}</b></p>
     <p class="line"><span>المريض</span><b>${esc(pt?.name || "زبون عابر")}</b></p>
