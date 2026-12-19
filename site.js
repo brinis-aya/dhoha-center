@@ -32,13 +32,19 @@ function renderServices() {
 const HERBS = [
   ["الحبة السوداء", "Nigelle", "seed", "#6b574d", "من أشهر ما ورد في الطب النبوي. تُستعمل تقليديًا للنشاط العام وفي مواسم البرد.", "Très présente dans la médecine prophétique. Utilisée traditionnellement pour la vitalité et pendant la saison froide.", "حبوب، زيت أو مع العسل", "Graines, huile ou avec du miel"],
   ["الزنجبيل", "Gingembre", "root", "#d9b17a", "يُشرب تقليديًا للدفء، ولتهدئة الغثيان وتسهيل الهضم.", "Bu traditionnellement pour se réchauffer, calmer les nausées et faciliter la digestion.", "منقوع ساخن", "Infusion chaude"],
+  ["مكوّن سرّي", "Ingrédient secret", "secret", "#c9a15a", "لكل عشّابة سرّها. هذا المكوّن يدخل في تركيبات المركز، وتخبرك به المختصة قبل أي استعمال.", "Chaque herboriste a son secret. Celui-ci entre dans les préparations du centre ; la praticienne vous le dévoile avant tout usage.", "يُكشف عند الاستشارة", "Révélé en consultation"],
   ["البابونج", "Camomille", "flower", "#ecd27c", "كوب المساء المعروف: للاسترخاء، النوم الهادئ وتهدئة المعدة.", "La tasse du soir : détente, sommeil paisible et estomac apaisé.", "شاي الأعشاب", "Tisane"],
   ["الخزامى", "Lavande", "flower", "#b9a7d1", "رائحتها تُستعمل تقليديًا للهدوء وتخفيف التوتر.", "Son parfum est utilisé traditionnellement pour le calme et contre le stress.", "زيت للتدليك أو منقوع", "Huile de massage ou infusion"],
   ["الزعتر", "Thym", "leaf", "#8f9d80", "رفيق الشتاء: يُستعمل تقليديًا للسعال ونزلات البرد.", "Le compagnon de l'hiver : utilisé traditionnellement contre la toux et le rhume.", "منقوع مع العسل", "Infusion au miel"],
   ["إكليل الجبل", "Romarin", "leaf", "#75866a", "يُستعمل تقليديًا لتنشيط فروة الرأس والتركيز.", "Utilisé traditionnellement pour tonifier le cuir chevelu et la concentration.", "زيت للشعر أو منقوع", "Huile capillaire ou infusion"],
+  ["مكوّن سرّي", "Ingrédient secret", "secret", "#c9a15a", "لمسة لا تجدينها في الكتب، موروثة من سنوات الخبرة. تُكشف لكِ في المركز مع وصفتك.", "Une touche qu'on ne trouve pas dans les livres, héritée d'années de pratique. Révélée au centre avec votre préparation.", "يُكشف عند الاستشارة", "Révélé en consultation"],
   ["النعناع", "Menthe", "leaf", "#a3c79c", "للانتعاش وراحة المعدة بعد الأكل.", "Fraîcheur et confort digestif après le repas.", "شاي الأعشاب", "Tisane"],
   ["القرفة", "Cannelle", "stick", "#b07a55", "تُضاف للمشروبات للدفء والمذاق، وتُشرب تقليديًا مع العسل.", "Ajoutée aux boissons pour la chaleur et le goût, souvent bue avec du miel.", "أعواد أو مسحوق", "Bâtons ou poudre"],
+  ["الكركم", "Curcuma", "root", "#e0a640", "البهار الذهبي: يُستعمل تقليديًا لراحة المفاصل، ويُشرب مع الحليب الدافئ.", "L'épice dorée : utilisée traditionnellement pour le confort des articulations, bue dans du lait chaud.", "مسحوق مع الحليب أو العسل", "Poudre dans du lait ou du miel"],
+  ["الحلبة", "Fenugrec", "seed", "#c8a66a", "تُستعمل تقليديًا لفتح الشهية واستعادة النشاط.", "Utilisé traditionnellement pour ouvrir l'appétit et retrouver de l'énergie.", "حبوب منقوعة أو مطحونة", "Graines trempées ou moulues"],
+  ["المريمية", "Sauge", "leaf", "#9aa98c", "تُستعمل تقليديًا كغرغرة للحلق وكمنقوع دافئ في المساء.", "Utilisée traditionnellement en gargarisme pour la gorge et en infusion tiède le soir.", "منقوع أو غرغرة", "Infusion ou gargarisme"],
   ["العسل", "Miel", "drop", "#e2b25c", "«فيه شفاء للناس». يُستعمل لتهدئة الحلق وكمحلٍّ طبيعي للوصفات.", "« Une guérison pour les gens ». Adoucit la gorge et sucre naturellement les préparations.", "ملعقة على الريق أو مع المنقوع", "Une cuillère à jeun ou dans l'infusion"],
+  ["مكوّن سرّي", "Ingrédient secret", "secret", "#c9a15a", "آخر ما يُضاف إلى البرطمان، وأول ما يُسأل عنه. تعالي واكتشفيه بنفسك.", "Le dernier ajouté au bocal, le premier dont on demande le nom. Venez le découvrir.", "يُكشف عند الاستشارة", "Révélé en consultation"],
 ];
 const SHAPES = {
   leaf: '<path d="M4 20C4 9 10 4 20 4c0 11-5 16-16 16z"/><path d="M5 19 15 9" fill="none" stroke="#fff" stroke-opacity=".6" stroke-linecap="round"/>',
@@ -46,14 +52,15 @@ const SHAPES = {
   flower: '<g><circle cx="12" cy="5.5" r="3.6"/><circle cx="18.2" cy="10" r="3.6"/><circle cx="15.8" cy="17.2" r="3.6"/><circle cx="8.2" cy="17.2" r="3.6"/><circle cx="5.8" cy="10" r="3.6"/></g><circle cx="12" cy="12" r="3" fill="#fff" fill-opacity=".75"/>',
   root: '<path d="M4 14c0-4 3-7 7-6 2-4 9-3 9 2 0 3-3 4-5 4-1 5-11 5-11 0z"/>',
   stick: '<rect x="3" y="9" width="18" height="4.5" rx="2.2" transform="rotate(-20 12 11)"/><rect x="3" y="12" width="18" height="4.5" rx="2.2" transform="rotate(12 12 14)" fill-opacity=".75"/>',
+  secret: '<text x="12" y="17.5" text-anchor="middle" font-size="16" font-weight="700" font-family="Outfit, sans-serif">?</text>',
   drop: '<path d="M12 3c4 4.5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6.5 6-11z"/>',
 };
-// Where each herb floats inside the jar (left %, top %), hand-placed so names never overlap.
-const SPOTS = [[8, 5], [54, 3], [30, 21], [5, 38], [57, 36], [30, 53], [6, 70], [56, 68], [32, 84]];
+// Three columns, the middle one lower, so fifteen names fit without touching: [left %, top %].
+const spot = (i) => [[5, 37, 68][i % 3], 2 + Math.floor(i / 3) * 18 + (i % 3 === 1 ? 6 : 0)];
 let herb = 0, herbAuto = true;
 function renderHerbs() {
   $("#herbList").innerHTML = HERBS.map(([ar, f, shape, tint], i) =>
-    `<button type="button" class="herb" data-herb="${i}" aria-pressed="${i === herb}" style="left:${SPOTS[i][0]}%;top:${SPOTS[i][1]}%;--c:${tint};--t:${5 + (i % 4)}s;--dl:${-i * 0.7}s"><svg viewBox="0 0 24 24" aria-hidden="true">${SHAPES[shape]}</svg><span>${fr ? f : ar}</span></button>`).join("");
+    `<button type="button" class="herb${shape === "secret" ? " secret" : ""}" data-herb="${i}" aria-pressed="${i === herb}" style="left:${spot(i)[0]}%;top:${spot(i)[1]}%;--c:${tint};--t:${5 + (i % 4)}s;--dl:${-i * 0.7}s"><svg viewBox="0 0 24 24" aria-hidden="true">${SHAPES[shape]}</svg><span>${fr ? f : ar}</span></button>`).join("");
   pickHerb(herb);
 }
 function pickHerb(i) {
