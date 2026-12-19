@@ -47,6 +47,7 @@ async function enter() {
   if (!me) { await sb.auth.signOut(); return "هذا الحساب غير مسجَّل ضمن طاقم المركز"; }
   await sync();
   broken = await J.verify();
+  if (canDir) { dir = await kv("readonly", (st) => st.get("dir")).catch(() => null); localCopy(); }
   tab = me.role === "owner" ? "dash" : "today";
 }
 // Fetch the entries we don't hold yet (ours and those typed on other devices). Returns true if something new arrived.
@@ -61,12 +62,38 @@ async function sync() {
   }
 }
 const persist = () => localStorage.setItem(KEY, JSON.stringify(J.entries));
+
+/* ---------- local copy: a full, sealed copy of the journal in a folder of this computer (hard disk, USB) ---------- */
+// Same shape as the database rows (d = the exact sealed text), so backup/restore.mjs can rebuild a database from it.
+const backupJson = () => JSON.stringify(J.entries.map((e) => ({ n: e.n, ts: e.ts, by: e.by, type: e.type, d: e.raw ?? JSON.stringify(e.d), prev: e.prev, h: e.h })));
+const canDir = online && "showDirectoryPicker" in window; // Chrome / Edge on a computer
+let dir = null, dirOk = false;
+// The folder handle survives restarts in IndexedDB (localStorage can't hold it).
+const kv = (mode, fn) => new Promise((ok, ko) => {
+  const r = indexedDB.open("dhoha", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("kv");
+  r.onerror = () => ko(r.error);
+  r.onsuccess = () => { const q = fn(r.result.transaction("kv", mode).objectStore("kv")); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); };
+});
+// One file per day, so an older day's copy is never overwritten by a later (possibly damaged) state.
+// shortcut: rewrites the whole file after each operation, fine up to ~50,000 entries; append or throttle beyond that.
+async function localCopy() {
+  if (!dir || !J.entries.length) return;
+  try {
+    if ((await dir.queryPermission({ mode: "readwrite" })) !== "granted") throw 0;
+    const f = await (await dir.getFileHandle(`dhoha-${today()}.json`, { create: true })).createWritable();
+    await f.write(backupJson()); await f.close();
+    localStorage.setItem("dhoha-backup", today());
+    if (!dirOk) { dirOk = true; render(); }
+  } catch { if (dirOk) { dirOk = false; render(); } }
+}
 // Writes one entry and returns its number; throws if it could not be stored (so nothing is ever "saved" only on screen).
 async function save(type, d) {
   if (!online) { const e = await J.append(type, d, me.id); persist(); return e.n; }
   const { data, error } = await sb.from("journal").insert({ type, d: JSON.stringify(d) }).select("n").single();
   if (error) throw error;
   await sync();
+  localCopy(); // not awaited: a slow disk must not delay the receipt
   return data.n;
 }
 // For forms: returns an error message to show, or nothing when saved.
@@ -88,6 +115,8 @@ function render() {
     <header class="bar">
       <img src="../img/line-lotus.webp" alt=""><b>مركز ضحى</b>
       <span class="seal ${broken ? "bad" : ""}" title="${broken ? "" : "كل العمليات مسلسلة ومختومة"}">${broken ? `⚠ تلاعب بالسجل عند العملية رقم ${broken}` : "✓ السجل سليم"}</span>
+      ${!canDir ? "" : dirOk ? `<span class="seal" title="نسخة كاملة تُحفظ تلقائيًا في مجلد على هذا الحاسوب">✓ نسخة محلية</span>`
+        : dir || owner ? `<button class="seal bad" data-act="localdir">${dir ? "تفعيل النسخة المحلية" : "اختيار مجلد النسخة المحلية"}</button>` : ""}
       <span class="me">${esc(me.name)} · <button class="link" data-act="logout">خروج</button></span>
     </header>
     <nav class="tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</nav>
@@ -322,9 +351,17 @@ document.addEventListener("click", async (e) => {
   switch (ds.act) {
     case "logout": sessionStorage.removeItem("dhoha-user"); if (online) await sb.auth.signOut(); me = null; tab = "today"; return render();
     case "print": return print();
+    case "localdir": {
+      // Needs a click: the browser only grants folder access on a user gesture.
+      try {
+        if (dir) await dir.requestPermission({ mode: "readwrite" });
+        else { dir = await showDirectoryPicker({ mode: "readwrite" }); await kv("readwrite", (st) => st.put(dir, "dir")); }
+      } catch { return; } // she closed the picker
+      return localCopy();
+    }
     case "backup": {
       // The complete journal with its seals: enough to rebuild everything and to prove nothing was altered.
-      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([JSON.stringify(J.entries.map(({ raw, ...e }) => e))], { type: "application/json" })), download: `dhoha-backup-${today()}.json` });
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([backupJson()], { type: "application/json" })), download: `dhoha-backup-${today()}.json` });
       a.click(); localStorage.setItem("dhoha-backup", today()); return render();
     }
     case "pay": return payForm();

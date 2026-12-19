@@ -5,8 +5,12 @@
 create table if not exists staff (
   user_id uuid primary key references auth.users on delete cascade,
   name text not null,
-  role text not null default 'staff' check (role in ('owner','staff'))
+  role text not null default 'staff' check (role in ('owner','staff','backup'))  -- backup = read-only login for the nightly copy
 );
+
+-- For a database created before the 'backup' role existed:
+alter table staff drop constraint if exists staff_role_check;
+alter table staff add constraint staff_role_check check (role in ('owner','staff','backup'));
 
 create table if not exists journal (
   n bigint primary key,
@@ -85,3 +89,5 @@ grant execute on function my_role() to authenticated;
 -- After creating the accounts (Authentication › Users › Add user), run with the real e-mails:
 -- insert into staff (user_id, name, role) select id, 'الدكتورة شريفة', 'owner' from auth.users where email = 'EMAIL_DOCTOR';
 -- insert into staff (user_id, name, role) select id, 'موظفة الاستقبال', 'staff' from auth.users where email = 'EMAIL_STAFF';
+-- Nightly copy (optional, see README): create a third user, then:
+-- insert into staff (user_id, name, role) select id, 'backup', 'backup' from auth.users where email = 'EMAIL_BACKUP';

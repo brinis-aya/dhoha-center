@@ -1,0 +1,22 @@
+# Goes in a PRIVATE repository as .github/workflows/nightly.yml (never in the public one: the copy holds patient names).
+# Repository secrets: SUPABASE_URL, SUPABASE_KEY, BACKUP_EMAIL, BACKUP_PASSWORD. The daily visit also keeps the free project awake.
+name: nightly journal copy
+on:
+  schedule: [{ cron: "30 22 * * *" }]   # 23:30 in Algeria
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: git clone --depth 1 https://github.com/brinis-aya/dhoha-center src
+      - run: node src/backup/pull.mjs journal.json
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          BACKUP_EMAIL: ${{ secrets.BACKUP_EMAIL }}
+          BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+      - run: |
+          git config user.name backup && git config user.email backup@users.noreply.github.com
+          git add journal.json && (git diff --cached --quiet || git commit -qm "copy $(date -u +%F)") && git push -q

@@ -47,7 +47,12 @@ While `app/config.js` is empty the app is a **demo**: sample data and the PINs 1
 - **No update, no delete, no truncate** on the journal, for anyone — not even from the Supabase dashboard (a trigger refuses). The browser re-checks every seal at login.
 - **Staff accounts** cannot change prices or stock, nor mark an alert as seen. Accounts that are not in `staff` read and write nothing.
 - **Nothing is "saved" only on screen**: if the internet drops, the form stays open with an error and nothing is recorded. The app needs a connection.
-- **Backups**: «لوحتي → نسخة احتياطية» downloads the complete sealed journal as one file; the dashboard reminds the doctor after 7 days. Keep the files off the computer (Google Drive, USB). Free Supabase projects have no downloadable backups of their own.
+- **Three copies, all free**, so no company can take the data away:
+  1. **Online** (Supabase) — the live database every device uses.
+  2. **Local** — on a computer with Chrome or Edge, the doctor clicks «اختيار مجلد النسخة المحلية» once and picks a folder (ideally on an external disk). From then on a full sealed copy is written there after every operation, one file per day. If the header button turns red, one click re-allows it.
+  3. **Nightly** — `backup/nightly.yml` in a *private* GitHub repository downloads the journal every night with a read-only login, re-checks every seal, and refuses a copy that got shorter. A failure sends an e-mail.
+  Phones can't write to a folder; there «لوحتي → نسخة احتياطية» downloads the same file by hand.
+- **Leaving Supabase** (it closes, charges, or locks the account): create any Postgres database, run `app/schema.sql`, then `node backup/restore.mjs copy.json > restore.sql` and run it. Numbers, times, authors and seals come back identical; `app/schema.test.mjs` performs this drill.
 - **Inactivity pause**: a free Supabase project pauses after about a week without use (data is kept; "Restore" in the dashboard). Daily use keeps it awake.
 - Tests: `node app/journal.test.mjs` and `node app/schema.test.mjs` (the second needs Docker; it runs `schema.sql` on a throwaway Postgres and tries to cheat).
 
