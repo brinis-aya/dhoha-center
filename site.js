@@ -20,12 +20,26 @@ const SERVICES = [
 let fr = localStorage.getItem("dhoha-lang") === "fr";
 const $ = (s) => document.querySelector(s);
 
-const TINTS = ["rgba(242,167,201,.6)", "rgba(201,168,240,.6)", "rgba(149,226,212,.5)", "rgba(241,207,143,.55)"];
+// The fifteen services gathered into four calm groups: [ar, fr, tint, line icon, service indexes].
+const WORLDS = [
+  ["الحجامة وآلام الظهر", "Hijama & douleurs", "#EFD9D5", '<path d="M5 19h14M7 19v-7a5 5 0 0 1 10 0v7M12 7V4M10 4h4"/>', [0, 1, 4, 5]],
+  ["علاجات من الطبيعة", "Soins naturels", "#BFC9B3", '<path d="M5 19C5 10 10 5 19 5c0 9-5 14-14 14zM5 19l8-8"/>', [2, 3, 11, 10]],
+  ["الجسم والجمال", "Corps & beauté", "#E8DCCB", '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11zM9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/>', [6, 7, 8, 9]],
+  ["الطفل وراحة النفس", "Enfant & sérénité", "#dcc6ba", '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>', [12, 13, 14]],
+];
 function renderServices() {
-  const step = 360 / SERVICES.length;
-  $("#grid").innerHTML = SERVICES.map(([ar, f, dAr, dFr], i) =>
-    `<article class="svc" style="--a:${i * step}deg;--c:${TINTS[i % 4]}"><span class="ico" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span><h3>${fr ? f : ar}</h3><p>${fr ? dFr : dAr}</p></article>`).join("");
+  // details[name] = only one service open at a time, with no script
+  $("#grid").innerHTML = WORLDS.map(([ar, f, tint, icon, ids]) =>
+    `<article class="world glass" style="--c:${tint}"><header><span class="w-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${icon}</svg></span><h3>${fr ? f : ar}</h3><small>${ids.length} ${fr ? "soins" : "خدمات"}</small></header>
+      ${ids.map((i) => `<details name="svc"><summary>${SERVICES[i][fr ? 1 : 0]}</summary><p>${SERVICES[i][fr ? 3 : 2]}</p><button type="button" class="w-book" data-book="${i}">${fr ? "Réserver ce soin" : "احجزي هذه الخدمة"}</button></details>`).join("")}</article>`).join("");
 }
+// "Book this" carries the choice straight into the booking form.
+$("#grid").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-book]");
+  if (!b) return;
+  bk.svc = +b.dataset.book; renderBooking();
+  $("#book").scrollIntoView({ behavior: "smooth" });
+});
 
 // Herbs in the jar: [ar, fr, shape, tint, traditional use ar, fr, common form ar, fr]. Traditional uses only, never a promise of cure.
 // The list is a starting point: the practitioner confirms which herbs she really works with.
@@ -186,7 +200,7 @@ const io = new IntersectionObserver((es) => es.forEach((e) => {
   e.target.querySelectorAll("[data-count]").forEach(countUp);
 }), { threshold: 0.15 });
 function watch() {
-  document.querySelectorAll("main > section:not(.hero):not(.services):not(.steps):not(.faq):not(.reviews) > *, .reviews > :not(.review-grid), .cards > *, .days > li, .step-list > li, .faq-list > details, .review-grid > .review, .steps > :not(ol), .faq > h2").forEach((el) => {
+  document.querySelectorAll("main > section:not(.hero):not(.services):not(.steps):not(.faq):not(.reviews) > *, .reviews > :not(.review-grid), .services > :not(.worlds), .worlds > article, .cards > *, .days > li, .step-list > li, .faq-list > details, .review-grid > .review, .steps > :not(ol), .faq > h2").forEach((el) => {
     if (el.classList.contains("reveal")) return;
     el.classList.add("reveal");
     el.style.setProperty("--d", `${Math.min([...el.parentElement.children].indexOf(el), 8) * 0.08}s`);
@@ -202,32 +216,14 @@ function countUp(el) {
   requestAnimationFrame(step);
 }
 
-// Scroll-driven scenes: the hero text dissolves as the lotus blooms, then the services wheel turns.
-const nav = $(".nav"), hero = $("#hero"), ring = $("#services"), cyl = $("#grid");
-if (reduce) ring.classList.add("flat");
+// Scroll-driven scene: the hero text dissolves as the page moves on.
+const nav = $(".nav"), hero = $("#hero");
 const prog = (el) => { const r = el.getBoundingClientRect(); return Math.min(Math.max(-r.top / Math.max(r.height - innerHeight, 1), 0), 1); };
-let rot = 0;
 function onScroll() {
   nav.classList.toggle("scrolled", scrollY > innerHeight * 0.4);
   hero.style.setProperty("--p", prog(hero).toFixed(3));
 }
 addEventListener("scroll", onScroll, { passive: true }); onScroll();
-(function spin() {
-  requestAnimationFrame(spin);
-  if (reduce) return;
-  const r = ring.getBoundingClientRect();
-  if (r.bottom < 0 || r.top > innerHeight) return;
-  const dir = document.documentElement.dir === "rtl" ? 1 : -1;
-  const target = dir * prog(ring) * (360 - 360 / 15) * 1.0;
-  rot += (target - rot) * 0.08;                                           // eased, so the wheel glides
-  cyl.style.setProperty("--rot", `${rot}deg`);
-  // Cards dim as they turn away from the viewer.
-  cyl.querySelectorAll(".svc").forEach((c, i) => {
-    const a = ((i * 24 + rot) % 360 + 540) % 360 - 180, k = Math.cos(a * Math.PI / 180);
-    c.style.opacity = Math.max(0.12, k).toFixed(2);
-    c.style.filter = k > 0.92 ? "none" : `blur(${((1 - k) * 3).toFixed(1)}px)`;
-  });
-})();
 
 // Soft glow that trails the pointer.
 const glow = $(".cursor");

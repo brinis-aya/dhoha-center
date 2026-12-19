@@ -98,7 +98,7 @@ html[lang="fr"] .hero h1 .l2 { font-family: "Playfair Display", serif; font-styl
 .btn.ghost:hover { border-color: rgba(201, 145, 137, .6); }
 
 /* ---------- sections ---------- */
-main > section:not(.hero):not(.services) { padding: clamp(4.5rem, 10vw, 8rem) clamp(1.2rem, 6vw, 5rem); max-width: 1200px; margin: 0 auto; }
+main > section:not(.hero) { padding: clamp(4.5rem, 10vw, 8rem) clamp(1.2rem, 6vw, 5rem); max-width: 1200px; margin: 0 auto; }
 .reveal { opacity: 0; transform: translateY(50px); filter: blur(8px); transition: opacity 1.2s var(--ease), transform 1.2s var(--ease), filter 1.2s var(--ease); transition-delay: var(--d, 0s); }
 .reveal.in { opacity: 1; transform: none; filter: none; }
 
@@ -140,26 +140,33 @@ html[dir="ltr"] .marquee div { animation-name: marquee-ltr; }
 .values li { padding: .8rem 0; border-bottom: 1px solid var(--line); }
 .values li::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--mint); margin-inline-end: .9rem; box-shadow: 0 0 14px var(--mint); }
 
-/* ---------- services: a 3D wheel turned by scrolling ---------- */
-.services { height: 340vh; position: relative; }
-.ring-pin { position: sticky; top: 0; height: 100svh; overflow: hidden; display: grid; grid-template-rows: auto 1fr; padding: 15vh 1rem 4vh; }
-.ring-head { text-align: center; }
-.ring-head h2 { margin-bottom: .2em; }
+/* ---------- services: four calm groups, one service open at a time ---------- */
+.services { text-align: center; }
 .sub { color: var(--soft); margin: 0; }
-.ring { perspective: 1700px; display: grid; place-items: center; }
-.cyl { --w: 280px; --h: 330px; --R: 680px; position: relative; width: var(--w); height: var(--h); transform-style: preserve-3d; transform: translateZ(calc(var(--R) * -1)) rotateY(var(--rot, 0deg)); }
-.svc { position: absolute; inset: 0; padding: 1.8rem 1.7rem; border-radius: var(--r); backface-visibility: hidden; -webkit-backface-visibility: hidden;
-  transform: rotateY(var(--a)) translateZ(var(--R)); display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden;
-  background: linear-gradient(160deg, rgba(255, 255, 255, .75), rgba(255, 255, 255, .4)); border: 1px solid var(--line);
-  box-shadow: 0 40px 80px -40px rgba(91, 67, 56, .22); }
-.svc::before { content: ""; position: absolute; width: 240px; height: 240px; top: -80px; inset-inline-end: -70px; border-radius: 50%; background: radial-gradient(closest-side, var(--c), transparent); filter: blur(12px); opacity: .8; }
-.svc .ico { position: absolute; top: 1.2rem; inset-inline-start: 1.5rem; font-family: "Outfit", sans-serif; font-weight: 200; font-size: 3.6rem; line-height: 1; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.svc h3 { position: relative; font-size: 1.3rem; margin: 0 0 .4rem; }
-.svc p { position: relative; margin: 0; color: var(--soft); font-size: .93rem; line-height: 1.7; }
-.services.flat { height: auto; padding: 5rem 1.2rem; }
-.services.flat .ring-pin { position: static; height: auto; padding: 0; overflow: visible; }
-.services.flat .cyl { width: auto; height: auto; transform: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem; max-width: 1150px; margin: 2rem auto 0; }
-.services.flat .svc { position: relative; inset: auto; transform: none; min-height: 250px; }
+.services .sub { margin: 0 auto 3rem; max-width: 34rem; }
+.worlds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6rem; text-align: start; align-items: start; }
+.world { padding: 1.7rem 1.5rem 1.3rem; border-radius: 34px; overflow: hidden;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--c) 55%, transparent), var(--glass) 42%); transition: translate .6s var(--ease), box-shadow .6s var(--ease); }
+.world:nth-child(even) { margin-top: 3rem; }
+.world:hover { translate: 0 -6px; box-shadow: 0 30px 60px -34px rgba(139, 106, 91, .6); }
+.world header { display: grid; grid-template-columns: auto 1fr; column-gap: 1rem; align-items: center; margin-bottom: 1.1rem; }
+.w-ico { grid-row: span 2; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .7); box-shadow: 0 10px 24px -14px var(--gold); }
+.w-ico svg { width: 28px; height: 28px; fill: none; stroke: var(--gold); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.world h3 { font-family: "Amiri", serif; font-size: 1.55rem; margin: 0; line-height: 1.3; }
+html[lang="fr"] .world h3 { font-family: "Playfair Display", serif; font-style: italic; font-size: 1.4rem; }
+.world small { color: var(--dim); }
+.world details { border-radius: 20px; transition: background .5s var(--ease); }
+.world details + details { margin-top: .15rem; }
+.world details[open], .world details:hover { background: rgba(255, 255, 255, .55); }
+.world summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .85rem 1.1rem; font-size: 1.05rem; border-radius: 20px; }
+.world summary::-webkit-details-marker { display: none; }
+.world summary::after { content: "+"; flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: var(--gold); border: 1px solid var(--line); font-weight: 300; line-height: 1; transition: rotate .5s var(--ease), background .5s; }
+.world details[open] summary::after { rotate: 45deg; background: #fff; }
+.world summary:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.world details p { margin: 0; padding: 0 1.1rem .6rem; color: var(--soft); font-size: .95rem; line-height: 1.8; }
+.w-book { margin: 0 1.1rem 1rem; padding: .4rem 1.1rem; border-radius: 99px; border: 1px solid var(--line); background: #fff; color: var(--ink); font: inherit; font-size: .88rem; cursor: pointer; transition: background .4s, color .4s; }
+.w-book:hover { background: var(--gold); color: #fff; }
+@media (max-width: 760px) { .worlds { grid-template-columns: 1fr; } .world:nth-child(even) { margin-top: 0; } }
 
 /* ---------- hijama night ---------- */
 .hijama { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: center; border-radius: 44px; overflow: hidden; isolation: isolate; max-width: 1150px !important;
@@ -389,8 +396,6 @@ html[lang="fr"] .review blockquote { font-family: "Playfair Display", serif; fon
   .about, .hijama, .product { grid-template-columns: 1fr; gap: 2rem; }
   .about .portrait { width: 230px; margin: 0 auto; }
   .stats { grid-template-columns: 1fr; }
-  .cyl { --w: 230px; --h: 300px; --R: 560px; }
-  .ring { perspective: 1100px; }
   .jar-wrap { width: 240px; margin: 0 auto; }
   .hijama { border-radius: 30px; margin-inline: .8rem !important; padding-top: 6.5rem !important; }
   .moon { width: 60px; height: 60px; top: 1.5rem; inset-inline-start: auto; inset-inline-end: 1.5rem; }
