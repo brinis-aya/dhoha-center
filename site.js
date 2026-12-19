@@ -27,6 +27,46 @@ function renderServices() {
     `<article class="svc" style="--a:${i * step}deg;--c:${TINTS[i % 4]}"><span class="ico" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span><h3>${fr ? f : ar}</h3><p>${fr ? dFr : dAr}</p></article>`).join("");
 }
 
+// Herbs in the jar: [ar, fr, shape, tint, traditional use ar, fr, common form ar, fr]. Traditional uses only, never a promise of cure.
+// The list is a starting point: the practitioner confirms which herbs she really works with.
+const HERBS = [
+  ["الحبة السوداء", "Nigelle", "seed", "#6b574d", "من أشهر ما ورد في الطب النبوي. تُستعمل تقليديًا للنشاط العام وفي مواسم البرد.", "Très présente dans la médecine prophétique. Utilisée traditionnellement pour la vitalité et pendant la saison froide.", "حبوب، زيت أو مع العسل", "Graines, huile ou avec du miel"],
+  ["الزنجبيل", "Gingembre", "root", "#d9b17a", "يُشرب تقليديًا للدفء، ولتهدئة الغثيان وتسهيل الهضم.", "Bu traditionnellement pour se réchauffer, calmer les nausées et faciliter la digestion.", "منقوع ساخن", "Infusion chaude"],
+  ["البابونج", "Camomille", "flower", "#ecd27c", "كوب المساء المعروف: للاسترخاء، النوم الهادئ وتهدئة المعدة.", "La tasse du soir : détente, sommeil paisible et estomac apaisé.", "شاي الأعشاب", "Tisane"],
+  ["الخزامى", "Lavande", "flower", "#b9a7d1", "رائحتها تُستعمل تقليديًا للهدوء وتخفيف التوتر.", "Son parfum est utilisé traditionnellement pour le calme et contre le stress.", "زيت للتدليك أو منقوع", "Huile de massage ou infusion"],
+  ["الزعتر", "Thym", "leaf", "#8f9d80", "رفيق الشتاء: يُستعمل تقليديًا للسعال ونزلات البرد.", "Le compagnon de l'hiver : utilisé traditionnellement contre la toux et le rhume.", "منقوع مع العسل", "Infusion au miel"],
+  ["إكليل الجبل", "Romarin", "leaf", "#75866a", "يُستعمل تقليديًا لتنشيط فروة الرأس والتركيز.", "Utilisé traditionnellement pour tonifier le cuir chevelu et la concentration.", "زيت للشعر أو منقوع", "Huile capillaire ou infusion"],
+  ["النعناع", "Menthe", "leaf", "#a3c79c", "للانتعاش وراحة المعدة بعد الأكل.", "Fraîcheur et confort digestif après le repas.", "شاي الأعشاب", "Tisane"],
+  ["القرفة", "Cannelle", "stick", "#b07a55", "تُضاف للمشروبات للدفء والمذاق، وتُشرب تقليديًا مع العسل.", "Ajoutée aux boissons pour la chaleur et le goût, souvent bue avec du miel.", "أعواد أو مسحوق", "Bâtons ou poudre"],
+  ["العسل", "Miel", "drop", "#e2b25c", "«فيه شفاء للناس». يُستعمل لتهدئة الحلق وكمحلٍّ طبيعي للوصفات.", "« Une guérison pour les gens ». Adoucit la gorge et sucre naturellement les préparations.", "ملعقة على الريق أو مع المنقوع", "Une cuillère à jeun ou dans l'infusion"],
+];
+const SHAPES = {
+  leaf: '<path d="M4 20C4 9 10 4 20 4c0 11-5 16-16 16z"/><path d="M5 19 15 9" fill="none" stroke="#fff" stroke-opacity=".6" stroke-linecap="round"/>',
+  seed: '<ellipse cx="8" cy="9" rx="3" ry="4.5" transform="rotate(-25 8 9)"/><ellipse cx="16" cy="10" rx="3" ry="4.5" transform="rotate(20 16 10)"/><ellipse cx="12" cy="17" rx="3" ry="4.5" transform="rotate(80 12 17)"/>',
+  flower: '<g><circle cx="12" cy="5.5" r="3.6"/><circle cx="18.2" cy="10" r="3.6"/><circle cx="15.8" cy="17.2" r="3.6"/><circle cx="8.2" cy="17.2" r="3.6"/><circle cx="5.8" cy="10" r="3.6"/></g><circle cx="12" cy="12" r="3" fill="#fff" fill-opacity=".75"/>',
+  root: '<path d="M4 14c0-4 3-7 7-6 2-4 9-3 9 2 0 3-3 4-5 4-1 5-11 5-11 0z"/>',
+  stick: '<rect x="3" y="9" width="18" height="4.5" rx="2.2" transform="rotate(-20 12 11)"/><rect x="3" y="12" width="18" height="4.5" rx="2.2" transform="rotate(12 12 14)" fill-opacity=".75"/>',
+  drop: '<path d="M12 3c4 4.5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6.5 6-11z"/>',
+};
+// Where each herb floats inside the jar (left %, top %), hand-placed so names never overlap.
+const SPOTS = [[8, 5], [54, 3], [30, 21], [5, 38], [57, 36], [30, 53], [6, 70], [56, 68], [32, 84]];
+let herb = 0, herbAuto = true;
+function renderHerbs() {
+  $("#herbList").innerHTML = HERBS.map(([ar, f, shape, tint], i) =>
+    `<button type="button" class="herb" data-herb="${i}" aria-pressed="${i === herb}" style="left:${SPOTS[i][0]}%;top:${SPOTS[i][1]}%;--c:${tint};--t:${5 + (i % 4)}s;--dl:${-i * 0.7}s"><svg viewBox="0 0 24 24" aria-hidden="true">${SHAPES[shape]}</svg><span>${fr ? f : ar}</span></button>`).join("");
+  pickHerb(herb);
+}
+function pickHerb(i) {
+  herb = i;
+  const [ar, f, , tint, uAr, uFr, hAr, hFr] = HERBS[i];
+  document.querySelectorAll(".herb").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.herb === i));
+  $("#apo").style.setProperty("--tint", tint);
+  $("#herbInfo").innerHTML = `<p class="herb-alt">${fr ? ar : f}</p><h3 style="--c:${tint}">${fr ? f : ar}</h3><p>${fr ? uFr : uAr}</p><p class="herb-how"><b>${fr ? "Forme courante" : "الاستعمال الشائع"}</b> ${fr ? hFr : hAr}</p>`;
+}
+$("#herbList").addEventListener("click", (e) => { const b = e.target.closest(".herb"); if (b) { herbAuto = false; pickHerb(+b.dataset.herb); } });
+// The jar tells its own story until the visitor takes over.
+setInterval(() => { if (herbAuto && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) pickHerb((herb + 1) % HERBS.length); }, 3800);
+
 // Sunnah hijama days = 17, 19, 21 of the Hijri month (Umm al-Qura calendar; local moon sighting may shift by a day).
 function hijamaDays(n = 6) {
   const hDay = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { day: "numeric" });
@@ -124,7 +164,7 @@ function applyLang() {
     el.innerHTML = fr ? el.dataset.fr : el.dataset.ar;
   });
   $("#lang").textContent = fr ? "ع" : "FR";
-  renderServices(); renderDays(); renderBooking(); moveGlider();
+  renderServices(); renderDays(); renderBooking(); renderHerbs(); moveGlider();
 }
 
 $("#lang").onclick = () => { fr = !fr; localStorage.setItem("dhoha-lang", fr ? "fr" : "ar"); applyLang(); };
