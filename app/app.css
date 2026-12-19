@@ -97,3 +97,4 @@ dialog input, dialog select, dialog textarea, .login input, .login select { padd
   .me { width: 100%; }
 }
 @media print { body * { visibility: hidden; } dialog, dialog .receipt, dialog .receipt * { visibility: visible; } dialog { box-shadow: none; } dialog .row, dialog .muted { display: none; } }
+.btn:disabled { opacity: .5; cursor: wait; }

@@ -1,25 +1,35 @@
 import { createJournal, derive, alerts, cashExpected, dayOf } from "./journal.js";
 
-// shortcut: demo mode — journal and PINs live in this browser only; the real version puts them on Supabase under the owner's account.
-const KEY = "dhoha-journal-v1";
-const USERS = [
+// Two modes. Online (config.js filled): the journal lives on Supabase, the server seals every entry, people log in with their own account.
+// Demo (config.js empty): sample data and PINs in this browser only — for showing the app, never for real money.
+const cfg = window.DHOHA_CONFIG || {};
+const online = !!(cfg.url && cfg.key);
+const sb = online && window.supabase.createClient(cfg.url, cfg.key);
+const KEY = "dhoha-journal-v2";
+let USERS = online ? [] : [
   { id: "owner", name: "الدكتورة شريفة", role: "owner", pin: "1111" },
   { id: "staff", name: "موظفة الاستقبال", role: "staff", pin: "2222" },
 ];
+const OFFLINE = "تعذّر الحفظ — لم تُسجَّل العملية. تحققي من الإنترنت ثم أعيدي المحاولة.";
 const METHODS = { cash: "نقدًا", ccp: "CCP", bm: "بريدي موب" };
 const STATUS = { planned: "مبرمج", came: "حضر", noshow: "لم يحضر", cancel: "ألغى" };
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const da = (n) => (+n || 0).toLocaleString("fr-DZ") + " دج";
-const uid = () => crypto.randomUUID().slice(0, 8);
+const uid = () => crypto.randomUUID();
 const who = (id) => USERS.find((u) => u.id === id)?.name || id;
 const time = (ts) => new Date(ts).toLocaleTimeString("ar-DZ-u-nu-latn", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Algiers" });
 const today = () => dayOf(Date.now());
 
-let J, S, me = null, tab = "today", broken = 0, q = "";
+let J, S, me = null, tab = "today", broken = 0, q = "", loadErr = false;
 
 async function boot() {
+  if (online) {
+    J = createJournal([]);
+    try { if ((await sb.auth.getSession()).data.session) await enter(); } catch { loadErr = true; }
+    return render();
+  }
   const saved = JSON.parse(localStorage.getItem(KEY) || "null");
   J = createJournal(saved || []);
   if (!saved) await seed();
@@ -27,8 +37,43 @@ async function boot() {
   me = USERS.find((u) => u.id === sessionStorage.getItem("dhoha-user")) || null;
   render();
 }
+// Online: who am I (the staff table decides the role, not the browser), then load and re-check the whole journal.
+async function enter() {
+  const { data: { user } } = await sb.auth.getUser();
+  const { data, error } = await sb.from("staff").select("user_id,name,role");
+  if (error) throw error;
+  USERS = data.map((u) => ({ id: u.user_id, name: u.name, role: u.role }));
+  me = USERS.find((u) => u.id === user?.id) || null;
+  if (!me) { await sb.auth.signOut(); return "هذا الحساب غير مسجَّل ضمن طاقم المركز"; }
+  await sync();
+  broken = await J.verify();
+  tab = me.role === "owner" ? "dash" : "today";
+}
+// Fetch the entries we don't hold yet (ours and those typed on other devices). Returns true if something new arrived.
+// shortcut: the whole journal is re-downloaded at each login; cache it in IndexedDB once it passes ~50,000 entries.
+async function sync() {
+  const before = J.entries.length;
+  for (;;) {
+    const { data, error } = await sb.from("journal").select("*").gt("n", J.entries.length).order("n").limit(1000);
+    if (error) throw error;
+    J.entries.push(...data.map((r) => ({ ...r, raw: r.d, d: JSON.parse(r.d) })));
+    if (data.length < 1000) return J.entries.length > before;
+  }
+}
 const persist = () => localStorage.setItem(KEY, JSON.stringify(J.entries));
-async function add(type, d) { await J.append(type, d, me.id); persist(); render(); }
+// Writes one entry and returns its number; throws if it could not be stored (so nothing is ever "saved" only on screen).
+async function save(type, d) {
+  if (!online) { const e = await J.append(type, d, me.id); persist(); return e.n; }
+  const { data, error } = await sb.from("journal").insert({ type, d: JSON.stringify(d) }).select("n").single();
+  if (error) throw error;
+  await sync();
+  return data.n;
+}
+// For forms: returns an error message to show, or nothing when saved.
+async function add(type, d) {
+  try { await save(type, d); } catch (e) { console.error(e); return OFFLINE; }
+  render();
+}
 
 /* ---------- views ---------- */
 function render() {
@@ -47,22 +92,26 @@ function render() {
     </header>
     <nav class="tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</nav>
     <main>${({ today: todayView, till: tillView, patients: patientsView, dash: dashView, log: logView, settings: settingsView })[tab]()}</main>
-    <p class="demo">نسخة تجريبية: البيانات محفوظة في هذا المتصفح فقط.</p>`;
+    ${online ? "" : `<p class="demo">نسخة تجريبية: البيانات محفوظة في هذا المتصفح فقط.</p>`}`;
 }
 
 function loginView() {
   return `<div class="login">
     <img src="../img/line-lotus.webp" alt=""><h1>مركز ضحى · التسيير</h1>
-    <form data-form="login">
+    <form data-form="login">${online ? `
+      <label>البريد الإلكتروني<input name="email" type="email" dir="ltr" autocomplete="username" required></label>
+      <label>كلمة السر<input name="password" type="password" dir="ltr" autocomplete="current-password" required></label>
+      <button class="btn">دخول</button>
+      <p class="err" ${loadErr ? "" : "hidden"}>تعذّر الاتصال بقاعدة البيانات. تحققي من الإنترنت ثم أعيدي فتح الصفحة.</p>` : `
       <label>من أنتِ؟<select name="user">${USERS.map((u) => `<option value="${u.id}">${u.name}</option>`).join("")}</select></label>
       <label>الرمز السري<input name="pin" type="password" inputmode="numeric" autocomplete="off" required></label>
       <button class="btn">دخول</button>
-      <p class="hint">للتجربة: الدكتورة 1111 · الموظفة 2222</p>
+      <p class="hint">للتجربة: الدكتورة 1111 · الموظفة 2222</p>`}
     </form></div>`;
 }
 
-const svcOpts = (sel) => Object.values(S.services).map((s) => `<option value="${s.id}" ${s.id === sel ? "selected" : ""}>${esc(s.name)} — ${da(s.price)}</option>`).join("");
-const ptOpts = (sel) => `<option value="">زبون عابر</option>` + Object.values(S.patients).map((p) => `<option value="${p.id}" ${p.id === sel ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+const svcOpts = (sel) => Object.values(S.services).map((s) => `<option value="${esc(s.id)}" ${s.id === sel ? "selected" : ""}>${esc(s.name)} — ${da(s.price)}</option>`).join("");
+const ptOpts = (sel) => `<option value="">زبون عابر</option>` + Object.values(S.patients).map((p) => `<option value="${esc(p.id)}" ${p.id === sel ? "selected" : ""}>${esc(p.name)}</option>`).join("");
 const livePay = (a) => S.pays.find((p) => p.appt === a.id && !S.reversed[p.n]);
 
 function todayView() {
@@ -70,9 +119,9 @@ function todayView() {
   const rows = list.map((a) => {
     const p = livePay(a), s = S.services[a.service];
     const act = a.status === "planned"
-      ? `<button data-status="came" data-id="${a.id}">حضر</button><button class="soft" data-status="noshow" data-id="${a.id}">لم يحضر</button><button class="soft" data-status="cancel" data-id="${a.id}">ألغى</button>`
-      : a.status === "came" ? (p ? `<button class="soft" data-receipt="${p.n}">وصل #${p.receipt}</button>` : `<button class="warn" data-pay="${a.id}">تحصيل ${da(s?.price)}</button>`) : "";
-    return `<tr><td>${time(a.at)}</td><td>${esc(S.patients[a.patient]?.name)}</td><td>${esc(s?.name)}</td><td><span class="st ${a.status}">${STATUS[a.status]}</span></td><td class="acts">${act}</td></tr>`;
+      ? `<button data-status="came" data-id="${esc(a.id)}">حضر</button><button class="soft" data-status="noshow" data-id="${esc(a.id)}">لم يحضر</button><button class="soft" data-status="cancel" data-id="${esc(a.id)}">ألغى</button>`
+      : a.status === "came" ? (p ? `<button class="soft" data-receipt="${p.n}">وصل #${p.receipt}</button>` : `<button class="warn" data-pay="${esc(a.id)}">تحصيل ${da(s?.price)}</button>`) : "";
+    return `<tr><td>${time(a.at)}</td><td>${esc(S.patients[a.patient]?.name)}</td><td>${esc(s?.name)}</td><td><span class="st ${esc(a.status)}">${STATUS[a.status]}</span></td><td class="acts">${act}</td></tr>`;
   }).join("");
   return `<div class="head"><h2>مواعيد اليوم</h2><button class="btn" data-act="appt">+ موعد</button></div>
     ${kpis(d)}
@@ -118,7 +167,7 @@ function patientsView() {
     <div class="plist">${list.map((p) => {
       const pays = S.pays.filter((x) => x.patient === p.id && !S.reversed[x.n]);
       const visits = Object.values(S.appts).filter((a) => a.patient === p.id && a.status === "came").length;
-      return `<button class="pcard" data-patient="${p.id}"><b>${esc(p.name)}</b><span dir="ltr">${esc(p.phone)}</span><small>${visits} زيارة · ${da(pays.reduce((a, x) => a + x.amount, 0))}</small></button>`;
+      return `<button class="pcard" data-patient="${esc(p.id)}"><b>${esc(p.name)}</b><span dir="ltr">${esc(p.phone)}</span><small>${visits} زيارة · ${da(pays.reduce((a, x) => a + x.amount, 0))}</small></button>`;
     }).join("") || `<p class="empty">لا نتائج</p>`}</div>`;
 }
 
@@ -129,7 +178,7 @@ function patientFile(id) {
   open(`<h3>${esc(p.name)}</h3><p dir="ltr" class="muted">${esc(p.phone)}</p>${p.notes ? `<p>${esc(p.notes)}</p>` : ""}
     <h4>الزيارات</h4><ul class="hist">${appts.map((a) => `<li>${dayOf(a.at)} · ${esc(S.services[a.service]?.name)} · ${STATUS[a.status]}</li>`).join("") || "<li>—</li>"}</ul>
     <h4>المدفوعات</h4><ul class="hist">${pays.map((x) => `<li class="${S.reversed[x.n] ? "rev" : ""}">وصل #${x.receipt} · ${dayOf(x.ts)} · ${da(x.amount)}</li>`).join("") || "<li>—</li>"}</ul>
-    <div class="row"><button class="btn" data-act="appt" data-for="${id}">+ موعد</button><button class="btn ghost" data-close>إغلاق</button></div>`);
+    <div class="row"><button class="btn" data-act="appt" data-for="${esc(id)}">+ موعد</button><button class="btn ghost" data-close>إغلاق</button></div>`);
 }
 
 function dashView() {
@@ -141,12 +190,14 @@ function dashView() {
   const sum = (arr, key) => Object.entries(arr.reduce((m, p) => ((m[key(p)] = (m[key(p)] || 0) + p.amount), m), {})).sort((a, b) => b[1] - a[1]);
   const exps = S.exps.filter((x) => !S.reversed[x.n] && dayOf(x.ts).startsWith(month)).reduce((a, x) => a + x.amount, 0);
   const inM = live.reduce((a, p) => a + p.amount, 0);
-  return `<div class="head"><h2>لوحة الدكتورة</h2><button class="btn ghost" data-act="csv">تصدير السجل (Excel)</button></div>
+  const lastBackup = localStorage.getItem("dhoha-backup"), stale = online && (!lastBackup || lastBackup < dayOf(Date.now() - 7 * 864e5));
+  return `<div class="head"><h2>لوحة الدكتورة</h2><div><button class="btn ${stale ? "warn" : "ghost"}" data-act="backup">نسخة احتياطية</button> <button class="btn ghost" data-act="csv">تصدير السجل (Excel)</button></div></div>
+    ${stale ? `<p class="rule">مرّ أكثر من أسبوع على آخر نسخة احتياطية على هذا الجهاز. اضغطي «نسخة احتياطية» واحفظي الملف في مكان آمن (Google Drive مثلًا).</p>` : ""}
     <div class="kpis">
       <div><span>مداخيل الشهر</span><b>${da(inM)}</b></div><div><span>مصاريف الشهر</span><b>${da(exps)}</b></div>
       <div><span>الصافي</span><b>${da(inM - exps)}</b></div><div><span>تنبيهات جديدة</span><b class="${unseen.length ? "red" : ""}">${unseen.length}</b></div></div>
     <section class="card"><h3>التنبيهات</h3>
-      ${A.length ? `<ul class="alerts">${A.map((a) => `<li class="${a.red ? "red" : ""} ${a.seen ? "seen" : ""}"><span>${a.day}</span><p>${esc(a.text)}${a.who ? ` <em>— ${esc(a.who)}</em>` : ""}</p>${a.seen ? "" : `<button class="soft" data-ack="${esc(a.key)}">اطّلعت</button>`}</li>`).join("")}</ul>` : `<p class="empty">لا شيء يستدعي الانتباه ✓</p>`}</section>
+      ${A.length ? `<ul class="alerts">${A.map((a) => `<li class="${a.red ? "red" : ""} ${a.seen ? "seen" : ""}"><span>${esc(a.day)}</span><p>${esc(a.text)}${a.who ? ` <em>— ${esc(a.who)}</em>` : ""}</p>${a.seen ? "" : `<button class="soft" data-ack="${esc(a.key)}">اطّلعت</button>`}</li>`).join("")}</ul>` : `<p class="empty">لا شيء يستدعي الانتباه ✓</p>`}</section>
     <section class="card"><h3>المداخيل — آخر 14 يومًا</h3><div class="bars">${inc.map((v, i) => `<div title="${days[i]}: ${da(v)}"><i style="height:${(v / max) * 100}%"></i><span>${days[i].slice(8)}</span></div>`).join("")}</div></section>
     <div class="two">
       <section class="card"><h3>حسب الخدمة (هذا الشهر)</h3>${sum(live, (p) => S.services[p.service]?.name || "؟").map(([k, v]) => `<p class="line"><span>${esc(k)}</span><b>${da(v)}</b></p>`).join("") || "—"}</section>
@@ -160,7 +211,7 @@ function logView() {
   return `<div class="head"><h2>السجل الكامل (${J.entries.length} عملية)</h2></div>
     <p class="rule">كل عملية مرقمة ومختومة ببصمة العملية التي قبلها. أي تعديل خفي يكسر السلسلة ويظهر في الأعلى باللون الأحمر.</p>
     <table class="log"><thead><tr><th>#</th><th>الوقت</th><th>بواسطة</th><th>العملية</th><th>التفاصيل</th><th>البصمة</th></tr></thead><tbody>
-    ${J.entries.slice().reverse().slice(0, 300).map((e) => `<tr class="${e.type === "reverse" ? "rev" : ""}"><td>${e.n}</td><td>${dayOf(e.ts)} ${time(e.ts)}</td><td>${esc(who(e.by))}</td><td>${LABEL[e.type] || e.type}</td><td class="mono">${esc(describe(e))}</td><td class="mono">${e.h.slice(0, 10)}</td></tr>`).join("")}
+    ${J.entries.slice().reverse().slice(0, 300).map((e) => `<tr class="${e.type === "reverse" ? "rev" : ""}"><td>${e.n}</td><td>${dayOf(e.ts)} ${time(e.ts)}</td><td>${esc(who(e.by))}</td><td>${LABEL[e.type] || esc(e.type)}</td><td class="mono">${esc(describe(e))}</td><td class="mono">${e.h.slice(0, 10)}</td></tr>`).join("")}
     </tbody></table>`;
 }
 function describe(e) {
@@ -184,12 +235,12 @@ function settingsView() {
   return `<div class="head"><h2>الخدمات والأسعار</h2><button class="btn" data-act="service">+ خدمة / منتج</button></div>
     <p class="rule">الأسعار هنا تجريبية — تُعدّل حسب أسعار المركز. كل تعديل يبقى مسجلًا في السجل.</p>
     <table><thead><tr><th>الخدمة</th><th>السعر</th><th>المخزون</th><th></th></tr></thead><tbody>
-    ${Object.values(S.services).map((s) => `<tr><td>${esc(s.name)}</td><td>${da(s.price)}</td><td>${s.product ? s.stock ?? 0 : "—"}</td><td class="acts"><button class="soft" data-edit-svc="${s.id}">تعديل السعر</button>${s.product ? `<button class="soft" data-stock="${s.id}">+ مخزون</button><button class="soft" data-count="${s.id}">جرد</button>` : ""}</td></tr>`).join("")}
+    ${Object.values(S.services).map((s) => `<tr><td>${esc(s.name)}</td><td>${da(s.price)}</td><td>${s.product ? s.stock ?? 0 : "—"}</td><td class="acts"><button class="soft" data-edit-svc="${esc(s.id)}">تعديل السعر</button>${s.product ? `<button class="soft" data-stock="${esc(s.id)}">+ مخزون</button><button class="soft" data-count="${esc(s.id)}">جرد</button>` : ""}</td></tr>`).join("")}
     </tbody></table>
-    <section class="card demo-tools"><h3>للتجربة فقط</h3>
+    ${online ? "" : `<section class="card demo-tools"><h3>للتجربة فقط</h3>
       <p>اضغطي «محاكاة سرقة» لتري ما يحدث لو غيّر أحدهم مبلغ وصل قديم مباشرة في البيانات.</p>
       <button class="btn warn" data-act="tamper">محاكاة سرقة: تعديل وصل قديم خفية</button>
-      <button class="btn ghost" data-act="reset">إعادة البيانات التجريبية</button></section>`;
+      <button class="btn ghost" data-act="reset">إعادة البيانات التجريبية</button></section>`}`;
 }
 
 /* ---------- dialogs ---------- */
@@ -204,13 +255,17 @@ function form(title, fields, onOk, extra = "") {
   $("form", dlg).onsubmit = async (ev) => {
     ev.preventDefault();
     const v = Object.fromEntries(new FormData(ev.target));
+    const btn = $(".btn", ev.target);
+    btn.disabled = true; // a slow connection must not turn two taps into two receipts
     const err = await onOk(v);
+    btn.disabled = false;
     if (err) { const p = $(".err", dlg); p.textContent = err; p.hidden = false; return; }
     dlg.close();
   };
 }
 
 function payForm(appt) {
+  if (!Object.keys(S.services).length) return alert("لا توجد خدمات بعد. تضيفها الدكتورة من «الإعدادات».");
   const a = appt && S.appts[appt], svc0 = a?.service || Object.keys(S.services)[0];
   form("تحصيل — وصل جديد", [
     { name: "patient", label: "المريض", options: ptOpts(a?.patient) },
@@ -222,8 +277,9 @@ function payForm(appt) {
     const list = S.services[v.service].price, amount = +v.amount;
     if (!(amount >= 0)) return "المبلغ غير صحيح";
     if (amount < list && !v.reason.trim()) return `المبلغ أقل من السعر (${da(list)}): اكتبي سبب التخفيض`;
-    await J.append("pay", { patient: v.patient || null, appt: a && a.service === v.service ? a.id : null, service: v.service, amount, list, method: v.method, qty: 1, reason: v.reason.trim() || undefined }, me.id);
-    persist(); render(); showReceipt(J.entries.at(-1).n);
+    let n;
+    try { n = await save("pay", { patient: v.patient || null, appt: a && a.service === v.service ? a.id : null, service: v.service, amount, list, method: v.method, qty: 1, reason: v.reason.trim() || undefined }); } catch (e) { console.error(e); return OFFLINE; }
+    render(); setTimeout(() => showReceipt(n)); // after the form's own close()
   });
   $("[name=service]", dlg).onchange = (e) => ($("[name=amount]", dlg).value = S.services[e.target.value].price);
 }
@@ -242,7 +298,7 @@ function showReceipt(n) {
     <p class="line"><span>الطريقة</span><b>${METHODS[p.method]}</b></p>
     <p class="line"><span>استلمته</span><b>${esc(who(p.by))}</b></p></div>
     <p class="muted">إرسال الوصل للمريض يجعله شاهدًا على كل دينار.</p>
-    <div class="row">${wa ? `<a class="btn" href="${wa}" target="_blank" rel="noopener">إرسال عبر واتساب</a>` : ""}<button class="btn ghost" onclick="print()">طباعة</button><button class="btn ghost" data-close>إغلاق</button></div>`);
+    <div class="row">${wa ? `<a class="btn" href="${wa}" target="_blank" rel="noopener">إرسال عبر واتساب</a>` : ""}<button class="btn ghost" data-act="print">طباعة</button><button class="btn ghost" data-close>إغلاق</button></div>`);
 }
 
 /* ---------- events ---------- */
@@ -252,20 +308,30 @@ document.addEventListener("click", async (e) => {
   const ds = b.dataset;
   if ("close" in ds) return dlg.close();
   if (ds.tab) { tab = ds.tab; return render(); }
-  if (ds.status) return add("status", { appt: ds.id, status: ds.status }).then(() => ds.status === "came" && payForm(ds.id));
+  if (ds.status) return add("status", { appt: ds.id, status: ds.status }).then((err) => (err ? alert(err) : ds.status === "came" && payForm(ds.id)));
   if (ds.pay) return payForm(ds.pay);
   if (ds.receipt) return showReceipt(+ds.receipt);
   if (ds.patient) return patientFile(ds.patient);
-  if (ds.ack) return add("ack", { key: ds.ack });
+  if (ds.ack) return add("ack", { key: ds.ack }).then((err) => err && alert(err));
   if (ds.reverse) return form(`إلغاء العملية #${ds.reverse}`, [{ name: "reason", label: "السبب (سيظهر للدكتورة)", type: "textarea", required: true }],
-    async (v) => (v.reason.trim().length < 3 ? "اكتبي السبب بوضوح" : void (await add("reverse", { ref: +ds.reverse, reason: v.reason.trim() }))),
+    (v) => (v.reason.trim().length < 3 ? "اكتبي السبب بوضوح" : add("reverse", { ref: +ds.reverse, reason: v.reason.trim() })),
     `<p class="rule">العملية لن تُحذف: ستبقى ظاهرة مشطوبة مع اسمك والسبب.</p>`);
   if (ds.editSvc) { const s = S.services[ds.editSvc]; return form(`سعر «${esc(s.name)}»`, [{ name: "price", label: "السعر (دج)", type: "number", value: s.price, required: true }], (v) => add("service", { id: s.id, price: +v.price })); }
   if (ds.stock) return form("دخول سلعة", [{ name: "qty", label: "الكمية", type: "number", required: true }], (v) => add("stock", { service: ds.stock, qty: +v.qty }));
   if (ds.count) return form("جرد المنتج", [{ name: "counted", label: "العدد الموجود فعلًا", type: "number", required: true }], (v) => add("count", { service: ds.count, counted: +v.counted }));
   switch (ds.act) {
-    case "logout": sessionStorage.removeItem("dhoha-user"); me = null; tab = "today"; return render();
+    case "logout": sessionStorage.removeItem("dhoha-user"); if (online) await sb.auth.signOut(); me = null; tab = "today"; return render();
+    case "print": return print();
+    case "backup": {
+      // The complete journal with its seals: enough to rebuild everything and to prove nothing was altered.
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([JSON.stringify(J.entries.map(({ raw, ...e }) => e))], { type: "application/json" })), download: `dhoha-backup-${today()}.json` });
+      a.click(); localStorage.setItem("dhoha-backup", today()); return render();
+    }
     case "pay": return payForm();
+    case "service": return form("خدمة أو منتج جديد", [
+      { name: "name", label: "الاسم", required: true }, { name: "price", label: "السعر (دج)", type: "number", required: true },
+      { name: "product", label: "النوع", options: `<option value="">خدمة (جلسة)</option><option value="1">منتج يُباع وله مخزون</option>` },
+    ], (v) => add("service", { id: uid(), name: v.name.trim(), price: +v.price, ...(v.product && { product: true }) }));
     case "expense": return form("مصروف جديد", [
       { name: "label", label: "الوصف", required: true }, { name: "amount", label: "المبلغ (دج)", type: "number", required: true },
       { name: "method", label: "من", options: `<option value="cash">من الصندوق (نقدًا)</option><option value="ccp">CCP / بنك</option>` },
@@ -276,7 +342,7 @@ document.addEventListener("click", async (e) => {
     case "appt": {
       const d = today();
       return form("موعد جديد", [
-        { name: "patient", label: "المريض", options: Object.values(S.patients).map((p) => `<option value="${p.id}" ${p.id === ds.for ? "selected" : ""}>${esc(p.name)}</option>`).join("") },
+        { name: "patient", label: "المريض", options: Object.values(S.patients).map((p) => `<option value="${esc(p.id)}" ${p.id === ds.for ? "selected" : ""}>${esc(p.name)}</option>`).join("") },
         { name: "service", label: "الخدمة", options: svcOpts() },
         { name: "day", label: "اليوم", type: "date", value: d, required: true }, { name: "hour", label: "الساعة", type: "time", value: "10:00", required: true },
       ], (v) => (v.patient ? add("appt", { id: uid(), patient: v.patient, service: v.service, at: Date.parse(`${v.day}T${v.hour}:00+01:00`) }) : "أضيفي المريض أولًا من صفحة المرضى"));
@@ -294,21 +360,33 @@ document.addEventListener("click", async (e) => {
       return a.click();
     }
     case "tamper": {
+      if (online) return;
       const e = J.entries.find((x) => x.type === "pay");
       e.d.amount = Math.max(0, e.d.amount - 1000); // what a thief would do: lower an old receipt and pocket the difference
       persist(); broken = await J.verify(); return render();
     }
-    case "reset": localStorage.removeItem(KEY); return boot();
+    case "reset": if (online) return; localStorage.removeItem(KEY); return boot();
   }
 });
 
 document.addEventListener("submit", async (e) => {
   if (e.target.dataset.form !== "login") return;
   e.preventDefault();
-  const v = Object.fromEntries(new FormData(e.target)), u = USERS.find((x) => x.id === v.user);
-  if (u.pin !== v.pin) return alert("رمز خاطئ");
-  me = u; sessionStorage.setItem("dhoha-user", u.id);
-  tab = u.role === "owner" ? "dash" : "today";
+  const v = Object.fromEntries(new FormData(e.target));
+  if (online) {
+    const btn = $(".btn", e.target), fail = (m) => { btn.disabled = false; alert(m); };
+    btn.disabled = true;
+    const { error } = await sb.auth.signInWithPassword({ email: v.email.trim(), password: v.password });
+    if (error) return fail(error.status === 400 ? "البريد أو كلمة السر غير صحيحة" : "تعذّر الاتصال. تحققي من الإنترنت.");
+    try { const denied = await enter(); if (denied) return fail(denied); } catch (err) { console.error(err); return fail("تعذّر تحميل البيانات. تحققي من الإنترنت."); }
+    loadErr = false;
+  } else {
+    const u = USERS.find((x) => x.id === v.user);
+    if (u.pin !== v.pin) return alert("رمز خاطئ");
+    me = u; sessionStorage.setItem("dhoha-user", u.id);
+    tab = u.role === "owner" ? "dash" : "today";
+  }
+  render();
   await add("login", {});
 });
 document.addEventListener("input", (e) => {
@@ -316,6 +394,13 @@ document.addEventListener("input", (e) => {
   q = e.target.value.trim(); render();
   const s = $("[data-search]"); s.focus(); s.setSelectionRange(q.length, q.length);
 });
+
+// Pick up what the other device typed: when coming back to the tab, and every minute. Never while a form is open.
+if (online) {
+  const refresh = async () => { if (!me || dlg.open || document.hidden) return; try { if (await sync()) render(); } catch {} };
+  document.addEventListener("visibilitychange", refresh);
+  setInterval(refresh, 60e3);
+}
 
 /* ---------- demo data ---------- */
 async function seed() {

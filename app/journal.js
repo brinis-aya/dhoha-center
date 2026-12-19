@@ -8,7 +8,8 @@ async function sha(s) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
-const body = (e) => JSON.stringify([e.n, e.ts, e.by, e.type, e.d]);
+// Same formula as journal_seal() in schema.sql. Online, `raw` is the exact text the server sealed.
+const body = (e) => `${e.n}|${e.ts}|${e.by}|${e.type}|${e.raw ?? JSON.stringify(e.d)}`;
 
 export function createJournal(entries = []) {
   const J = entries;
@@ -40,19 +41,22 @@ export function createJournal(entries = []) {
 }
 
 export function derive(J) {
-  const S = { services: {}, patients: {}, appts: {}, pays: [], exps: [], closes: {}, reversed: {}, counts: [], acks: new Set(), logins: [] };
+  const S = { services: {}, patients: {}, appts: {}, pays: [], exps: [], closes: {}, reversed: {}, counts: [], acks: new Set(), logins: [], bad: [] };
   const byN = {};
   for (const e of J) {
     const d = e.d;
     byN[e.n] = e;
-    switch (e.type) {
+    // One malformed entry must never lock everyone out of the app: skip it and tell the owner.
+    try { switch (e.type) {
       case "service": S.services[d.id] = { ...S.services[d.id], ...d }; break;
       case "patient": S.patients[d.id] = { ...d, ts: e.ts, by: e.by }; break;
       case "appt": S.appts[d.id] = { ...d, status: "planned", by: e.by }; break;
-      case "status": Object.assign(S.appts[d.appt], { status: d.status, statusBy: e.by, statusTs: e.ts }); break;
+      // First answer wins: a "came" can't be turned into "cancelled" later to hide a missing receipt.
+      case "status": if (S.appts[d.appt].status === "planned") Object.assign(S.appts[d.appt], { status: d.status, statusBy: e.by, statusTs: e.ts }); break;
       case "pay": {
-        S.pays.push({ ...d, n: e.n, ts: e.ts, by: e.by, receipt: S.pays.length + 1 });
         const s = S.services[d.service];
+        // The list price comes from the journal, not from what the cashier's browser sent.
+        S.pays.push({ ...d, list: s?.price ?? d.list, n: e.n, ts: e.ts, by: e.by, receipt: S.pays.length + 1 });
         if (s?.product) s.stock = (s.stock || 0) - (d.qty || 1);
         break;
       }
@@ -70,10 +74,11 @@ export function derive(J) {
         s.stock = d.counted;
         break;
       }
-      case "close": S.closes[d.day] = { ...d, ts: e.ts, by: e.by, n: e.n }; break;
+      // Expected cash is recomputed here, and the first close of a day stands (a second one can't paper over a gap).
+      case "close": S.closes[d.day] ??= { ...d, expected: cashExpected(S, d.day), ts: e.ts, by: e.by, n: e.n }; break;
       case "ack": S.acks.add(d.key); break;
       case "login": S.logins.push({ ts: e.ts, by: e.by }); break;
-    }
+    } } catch { S.bad.push(e); }
   }
   return S;
 }
@@ -108,6 +113,7 @@ export function alerts(S, today, name = (id) => id) {
     const diff = c.counted - c.expected;
     if (diff) A.push({ key: "close:" + c.day, red: diff < 0, day: c.day, by: c.by, text: `${diff < 0 ? "نقص" : "زيادة"} ${da(Math.abs(diff))} في الصندوق عند الإغلاق (المتوقع ${da(c.expected)}، المعدود ${da(c.counted)})${c.note ? " — " + c.note : ""}` });
   }
+  for (const e of S.bad) A.push({ key: "bad:" + e.n, red: true, day: dayOf(e.ts), by: e.by, text: `العملية رقم ${e.n} غير صالحة وتم تجاهلها` });
   const cashDays = new Set([...S.pays, ...S.exps].filter((x) => x.method === "cash").map((x) => dayOf(x.ts)));
   for (const d of cashDays) if (d < today && !S.closes[d]) A.push({ key: "open:" + d, red: true, day: d, text: `صندوق يوم ${d} لم يُغلق ولم يُعدّ` });
   for (const c of S.counts) {
