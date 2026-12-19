@@ -88,11 +88,12 @@ $("#herbList").addEventListener("click", (e) => { const b = e.target.closest(".h
 // The jar tells its own story until the visitor takes over.
 setInterval(() => { if (herbAuto && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) pickHerb((herb + 1) % HERBS.length); }, 3800);
 
-// The map appears only once the exact pin is filled in (index.html, data-pin).
-const map = $("#map");
-if (/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(map.dataset.pin)) {
-  map.querySelector("iframe").src = `https://www.google.com/maps?q=${map.dataset.pin}&z=17&output=embed`;
-  map.querySelector("a").href = `https://www.google.com/maps/dir/?api=1&destination=${map.dataset.pin}`;
+// Exact pin when known; until then the neighbourhood, zoomed out, with a line telling patients to ask for the exact entrance.
+const map = $("#map"), ll = /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/, pin = ll.test(map.dataset.pin) && map.dataset.pin;
+if (pin || ll.test(map.dataset.area)) {
+  map.querySelector("iframe").src = pin ? `https://www.google.com/maps?q=${pin}&z=17&output=embed` : `https://www.google.com/maps?q=${map.dataset.area}&z=16&output=embed`;
+  map.querySelector("a").href = `https://www.google.com/maps/dir/?api=1&destination=${pin || map.dataset.area}`;
+  map.querySelector(".map-hint").hidden = !!pin;
   map.hidden = false;
 }
 
