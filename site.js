@@ -88,6 +88,14 @@ $("#herbList").addEventListener("click", (e) => { const b = e.target.closest(".h
 // The jar tells its own story until the visitor takes over.
 setInterval(() => { if (herbAuto && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) pickHerb((herb + 1) % HERBS.length); }, 3800);
 
+// The map appears only once the exact pin is filled in (index.html, data-pin).
+const map = $("#map");
+if (/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(map.dataset.pin)) {
+  map.querySelector("iframe").src = `https://www.google.com/maps?q=${map.dataset.pin}&z=17&output=embed`;
+  map.querySelector("a").href = `https://www.google.com/maps/dir/?api=1&destination=${map.dataset.pin}`;
+  map.hidden = false;
+}
+
 // Sunnah hijama days = 17, 19, 21 of the Hijri month (Umm al-Qura calendar; local moon sighting may shift by a day).
 function hijamaDays(n = 6) {
   const hDay = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { day: "numeric" });

@@ -266,6 +266,10 @@ html[lang="fr"] .herb-card h3 { font-family: "Playfair Display", serif; font-sty
 .contact .cards b { color: var(--rose); font-weight: 400; }
 .contact .cards span { color: var(--soft); }
 [dir="rtl"] .contact .cards span[dir="ltr"] { text-align: right; }
+.map { margin-top: 1.6rem; padding: 10px; border-radius: 34px; overflow: hidden; }
+/* the muted filter keeps Google's colours from shouting over the palette */
+.map iframe { display: block; width: 100%; height: clamp(280px, 46vh, 420px); border: 0; border-radius: 26px; filter: sepia(.25) saturate(.8); }
+.map-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem 1.5rem; padding: 1rem .9rem .5rem; color: var(--soft); }
 .note { color: var(--dim); font-size: .9rem; margin-top: 1.6rem; text-align: center; }
 
 footer { text-align: center; padding: 3rem 1rem 5rem; color: var(--dim); }
