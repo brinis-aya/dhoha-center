@@ -31,7 +31,7 @@ function renderServices() {
   // details[name] = only one service open at a time, with no script
   $("#grid").innerHTML = WORLDS.map(([ar, f, tint, icon, ids]) =>
     `<article class="world glass" style="--c:${tint}"><header><span class="w-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${icon}</svg></span><h3>${fr ? f : ar}</h3><small>${ids.length} ${fr ? "soins" : "خدمات"}</small></header>
-      ${ids.map((i) => `<details name="svc"><summary>${SERVICES[i][fr ? 1 : 0]}</summary><p>${SERVICES[i][fr ? 3 : 2]}</p><button type="button" class="w-book" data-book="${i}">${fr ? "Réserver ce soin" : "احجزي هذه الخدمة"}</button></details>`).join("")}</article>`).join("");
+      ${ids.map((i) => `<details name="svc"><summary>${SERVICES[i][fr ? 1 : 0]}</summary><p>${SERVICES[i][fr ? 3 : 2]}</p><button type="button" class="w-book" data-book="${i}">${fr ? "Réserver ce soin" : "احجز هذه الخدمة"}</button></details>`).join("")}</article>`).join("");
 }
 // "Book this" carries the choice straight into the booking form.
 $("#grid").addEventListener("click", (e) => {
@@ -51,14 +51,14 @@ const HERBS = [
   ["الخزامى", "Lavande", "flower", "#b9a7d1", "رائحتها تُستعمل تقليديًا للهدوء وتخفيف التوتر.", "Son parfum est utilisé traditionnellement pour le calme et contre le stress.", "زيت للتدليك أو منقوع", "Huile de massage ou infusion"],
   ["الزعتر", "Thym", "leaf", "#8f9d80", "رفيق الشتاء: يُستعمل تقليديًا للسعال ونزلات البرد.", "Le compagnon de l'hiver : utilisé traditionnellement contre la toux et le rhume.", "منقوع مع العسل", "Infusion au miel"],
   ["إكليل الجبل", "Romarin", "leaf", "#75866a", "يُستعمل تقليديًا لتنشيط فروة الرأس والتركيز.", "Utilisé traditionnellement pour tonifier le cuir chevelu et la concentration.", "زيت للشعر أو منقوع", "Huile capillaire ou infusion"],
-  ["مكوّن سرّي", "Ingrédient secret", "secret", "#c9a15a", "لمسة لا تجدينها في الكتب، موروثة من سنوات الخبرة. تُكشف لكِ في المركز مع وصفتك.", "Une touche qu'on ne trouve pas dans les livres, héritée d'années de pratique. Révélée au centre avec votre préparation.", "يُكشف عند الاستشارة", "Révélé en consultation"],
+  ["مكوّن سرّي", "Ingrédient secret", "secret", "#c9a15a", "لمسة لا تجدها في الكتب، موروثة من سنوات الخبرة. تُكشف لك في المركز مع وصفتك.", "Une touche qu'on ne trouve pas dans les livres, héritée d'années de pratique. Révélée au centre avec votre préparation.", "يُكشف عند الاستشارة", "Révélé en consultation"],
   ["النعناع", "Menthe", "leaf", "#a3c79c", "للانتعاش وراحة المعدة بعد الأكل.", "Fraîcheur et confort digestif après le repas.", "شاي الأعشاب", "Tisane"],
   ["القرفة", "Cannelle", "stick", "#b07a55", "تُضاف للمشروبات للدفء والمذاق، وتُشرب تقليديًا مع العسل.", "Ajoutée aux boissons pour la chaleur et le goût, souvent bue avec du miel.", "أعواد أو مسحوق", "Bâtons ou poudre"],
   ["الكركم", "Curcuma", "root", "#e0a640", "البهار الذهبي: يُستعمل تقليديًا لراحة المفاصل، ويُشرب مع الحليب الدافئ.", "L'épice dorée : utilisée traditionnellement pour le confort des articulations, bue dans du lait chaud.", "مسحوق مع الحليب أو العسل", "Poudre dans du lait ou du miel"],
   ["الحلبة", "Fenugrec", "seed", "#c8a66a", "تُستعمل تقليديًا لفتح الشهية واستعادة النشاط.", "Utilisé traditionnellement pour ouvrir l'appétit et retrouver de l'énergie.", "حبوب منقوعة أو مطحونة", "Graines trempées ou moulues"],
   ["المريمية", "Sauge", "leaf", "#9aa98c", "تُستعمل تقليديًا كغرغرة للحلق وكمنقوع دافئ في المساء.", "Utilisée traditionnellement en gargarisme pour la gorge et en infusion tiède le soir.", "منقوع أو غرغرة", "Infusion ou gargarisme"],
   ["العسل", "Miel", "drop", "#e2b25c", "«فيه شفاء للناس». يُستعمل لتهدئة الحلق وكمحلٍّ طبيعي للوصفات.", "« Une guérison pour les gens ». Adoucit la gorge et sucre naturellement les préparations.", "ملعقة على الريق أو مع المنقوع", "Une cuillère à jeun ou dans l'infusion"],
-  ["مكوّن سرّي", "Ingrédient secret", "secret", "#c9a15a", "آخر ما يُضاف إلى البرطمان، وأول ما يُسأل عنه. تعالي واكتشفيه بنفسك.", "Le dernier ajouté au bocal, le premier dont on demande le nom. Venez le découvrir.", "يُكشف عند الاستشارة", "Révélé en consultation"],
+  ["مكوّن سرّي", "Ingrédient secret", "secret", "#c9a15a", "آخر ما يُضاف إلى البرطمان، وأول ما يُسأل عنه. تعالي واكتشفه بنفسك.", "Le dernier ajouté au bocal, le premier dont on demande le nom. Venez le découvrir.", "يُكشف عند الاستشارة", "Révélé en consultation"],
 ];
 const SHAPES = {
   leaf: '<path d="M4 20C4 9 10 4 20 4c0 11-5 16-16 16z"/><path d="M5 19 15 9" fill="none" stroke="#fff" stroke-opacity=".6" stroke-linecap="round"/>',
@@ -111,7 +111,7 @@ function renderDays() {
   const g = new Intl.DateTimeFormat(loc, { weekday: "long", day: "numeric", month: "long" });
   const h = new Intl.DateTimeFormat(fr ? "fr-u-ca-islamic-umalqura" : "ar-u-ca-islamic-umalqura-nu-latn", { day: "numeric", month: "long" });
   const days = hijamaDays();
-  $("#days").innerHTML = days.map((d, i) => `<li><b>${g.format(d)}</b><span>${h.format(d)}</span><button class="ics" type="button" data-i="${i}" title="${fr ? "Ajouter au calendrier" : "أضيفيه إلى التقويم"}" aria-label="${fr ? "Ajouter au calendrier" : "أضيفيه إلى التقويم"}">+</button></li>`).join("");
+  $("#days").innerHTML = days.map((d, i) => `<li><b>${g.format(d)}</b><span>${h.format(d)}</span><button class="ics" type="button" data-i="${i}" title="${fr ? "Ajouter au calendrier" : "أضفه إلى التقويم"}" aria-label="${fr ? "Ajouter au calendrier" : "أضفه إلى التقويم"}">+</button></li>`).join("");
   // Countdown to the next Sunnah day.
   const today = new Date(); today.setHours(12, 0, 0, 0);
   const n = Math.round((days[0] - today) / 864e5);
@@ -149,7 +149,7 @@ function bookSummary() {
   const T = fr ? ["le matin", "à midi", "l'après-midi"] : ["صباحًا", "منتصف النهار", "مساءً"];
   const ok = bk.svc !== null && bk.day && bk.time !== null;
   btn.disabled = !ok;
-  if (!ok) { $("#bkSum").textContent = fr ? "Choisissez un soin, un jour et un moment." : "اختاري الخدمة واليوم والوقت."; return null; }
+  if (!ok) { $("#bkSum").textContent = fr ? "Choisissez un soin, un jour et un moment." : "اختر الخدمة واليوم والوقت."; return null; }
   const d = new Date(bk.day), name = $("#bkName").value.trim();
   const dateTxt = new Intl.DateTimeFormat(fr ? "fr-DZ" : "ar-DZ", { weekday: "long", day: "numeric", month: "long" }).format(d);
   const svc = SERVICES[bk.svc][fr ? 1 : 0];
